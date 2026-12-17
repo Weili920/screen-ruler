@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="color-scheme" content="dark">
+<title>Screen Ruler</title>
+<style>
+  :root {
+    --bg: #0f1116;           /* = main.cpp kBg */
+    --card: #1a1d24;
+    --card2: #22262f;
+    --line: #2b2f39;
+    --ink: #e8ebf0;
+    --muted: #8a909b;
+    --accent: #ff40a0;       /* = ruler.h kLine */
+    --bad: #ff7b72;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); cursor: default;
+         -webkit-user-select: none; user-select: none;
+         font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; }
+  body.loading { visibility: hidden; }
+  button, input, select { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  select { padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line); background: #14161c; cursor: pointer; }
+  select option { background: var(--card); }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 18px 4px; }
+  header h1 { margin: 0 auto 0 0; font-size: 16px; font-weight: 650; }
+  main { flex: 1; min-height: 0; overflow: auto; padding: 10px 18px 16px; }
+  .card { padding: 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); margin-bottom: 12px; }
+  .card h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .go { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  #measure { padding: 9px 22px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; font-weight: 650; font-size: 15px; cursor: pointer; }
+  #measure:hover { filter: brightness(1.1); }
+  .kbd { display: inline-block; padding: 0 6px; border-radius: 5px; border: 1px solid #3c414d; background: var(--card2); font-size: 12.5px; }
+  #hotkeyFail { margin: 8px 0 0; color: var(--bad); }
+  .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+  .mode { display: flex; gap: 10px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: #14161c; cursor: pointer; }
+  .mode:has(input:checked) { border-color: var(--accent); }
+  .mode input { accent-color: var(--accent); margin: 3px 0 0; }
+  .mode small { display: block; color: var(--muted); }
+  .row { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+  input[type=range] { width: 180px; accent-color: var(--accent); cursor: pointer; }
+  .hint { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+  .toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 10px; }
+  .toggle input { accent-color: var(--accent); margin: 0; cursor: pointer; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+  dt { white-space: nowrap; }
+  dd { margin: 0; color: var(--muted); }
+  .note { margin: 0; font-size: 12px; color: var(--muted); }
+  #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 7px 14px; border-radius: 9px; background: #3a1f22;
+           border: 1px solid rgba(240,104,106,.5); }
+</style>
+</head>
+<body class="loading">
+<header>
+  <h1 data-t="appName"></h1>
+  <select id="lang" aria-label="Language">
+    <option value="auto" data-t="langAuto"></option>
+    <option value="en">English</option>
+    <option value="zh-TW">繁體中文</option>
+  </select>
+</header>
+<main>
+  <section class="card">
+    <div class="go">
+      <button id="measure" data-t="measure"></button>
+      <span><span data-t="orPress"></span> <span class="kbd">Ctrl</span> + <span class="kbd">Alt</span> + <span class="kbd">M</span></span>
+    </div>
+    <p id="hotkeyFail" data-t="hotkeyFail" hidden></p>
+  </section>
+
+  <section class="card">
+    <h2 data-t="startsIn"></h2>
+    <div class="modes">
+      <label class="mode"><input type="radio" name="mode" value="bounds"><span><span data-t="m_bounds"></span><small data-t="d_bounds"></small></span></label>
+      <label class="mode"><input type="radio" name="mode" value="cross"><span><span data-t="m_cross"></span><small data-t="d_cross"></small></span></label>
+      <label class="mode"><input type="radio" name="mode" value="horizontal"><span><span data-t="m_horizontal"></span><small data-t="d_horizontal"></small></span></label>
+      <label class="mode"><input type="radio" name="mode" value="vertical"><span><span data-t="m_vertical"></span><small data-t="d_vertical"></small></span></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <label for="tolerance" data-t="tolerance"></label>
+      <input type="range" id="tolerance" min="0" max="64">
+      <span id="tolValue"></span>
+    </div>
+    <p class="hint" data-t="toleranceHint"></p>
+    <label class="toggle"><input type="checkbox" id="loupe"><span data-t="loupe"></span></label>
+    <label class="toggle"><input type="checkbox" id="autostart"><span data-t="autostart"></span></label>
+  </section>
+
+  <section class="card">
+    <h2 data-t="keysTitle"></h2>
+    <dl>
+      <dt><span class="kbd">1</span>–<span class="kbd">4</span>, <span class="kbd">Space</span></dt><dd data-t="k_mode"></dd>
+      <dt data-t="k_clickKey"></dt><dd data-t="k_click"></dd>
+      <dt data-t="k_wheelKey"></dt><dd data-t="k_wheel"></dd>
+      <dt><span class="kbd">L</span></dt><dd data-t="k_loupe"></dd>
+      <dt><span class="kbd">Esc</span></dt><dd data-t="k_esc"></dd>
+    </dl>
+  </section>
+  <p class="note" data-t="note"></p>
+</main>
+<div id="toast" hidden></div>
+<script>
+'use strict';
+// ---------- core (pure: no DOM) ----------
+// tests/core.test.js runs this part (from the line above to the "page" line): keep it free of the
+// DOM and of chrome.webview. Don't change the two marker lines.
+const WORDS = {
+  en: {
+    appName: 'Screen Ruler', langAuto: 'Same as Windows', measure: 'Measure', orPress: 'or press, anywhere,',
+    hotkeyFail: 'Ctrl+Alt+M is taken by another program: use the button or the icon in the notification area.',
+    startsIn: 'Start in', m_bounds: 'Box', d_bounds: 'Drag a rectangle: its width and height.',
+    m_cross: 'Cross', d_cross: 'Point at something: how far its color reaches across and down.',
+    m_horizontal: 'Horizontal', d_horizontal: 'Just the width across.', m_vertical: 'Vertical', d_vertical: 'Just the height down.',
+    tolerance: 'Edge tolerance', toleranceHint: 'How different a color must be to count as an edge (Cross, Horizontal, Vertical). 0 stops at any change.',
+    loupe: 'Show the loupe by the pointer', autostart: 'Start with Windows (in the notification area)',
+    keysTitle: 'While measuring', k_mode: 'Switch the mode', k_clickKey: 'Click', k_click: 'Copy the measurement (a box copies when you let go)',
+    k_wheelKey: 'Mouse wheel', k_wheel: 'Zoom the loupe in or out', k_loupe: 'Show or hide the loupe', k_esc: 'Stop (a right click too)',
+    note: 'Sizes are in the screen’s real pixels; on a scaled screen the label also gives them at 100%. The screen’s picture is kept only while measuring, and never saved.',
+    measureFail: "Couldn't copy the screen.", autostartFail: "Couldn't change starting with Windows.",
+  },
+  'zh-TW': {
+    appName: '螢幕尺規', langAuto: '跟隨 Windows', measure: '開始量', orPress: '或在任何地方按',
+    hotkeyFail: 'Ctrl+Alt+M 被別的程式占用了：請用按鈕或通知區域的圖示。',
+    startsIn: '一開始的模式', m_bounds: '方框', d_bounds: '拖曳出一個方框：寬和高。',
+    m_cross: '十字', d_cross: '指著某個東西：同一個顏色往左右、上下延伸多遠。',
+    m_horizontal: '水平', d_horizontal: '只量左右的寬。', m_vertical: '垂直', d_vertical: '只量上下的高。',
+    tolerance: '邊緣容許差', toleranceHint: '顏色差多少才算邊緣（十字、水平、垂直）。0 代表一有變化就停。',
+    loupe: '游標旁顯示放大鏡', autostart: '開機時啟動（在通知區域）',
+    keysTitle: '量的時候', k_mode: '切換模式', k_clickKey: '按一下', k_click: '複製量到的數字（方框在放開時複製）',
+    k_wheelKey: '滑鼠滾輪', k_wheel: '放大鏡放大或縮小', k_loupe: '顯示或隱藏放大鏡', k_esc: '結束（按右鍵也可以）',
+    note: '尺寸是螢幕真正的像素；螢幕有縮放時，標籤也會顯示 100% 時的大小。螢幕畫面只在量的時候暫存，不會儲存。',
+    measureFail: '無法擷取螢幕。', autostartFail: '無法變更開機時啟動。',
+  },
+};
+let lang = 'en';
+function setLanguage(l) { lang = Object.prototype.hasOwnProperty.call(WORDS, l) ? l : 'en'; }
+function tr(key, ...args) {
+  const s = WORDS[lang][key] !== undefined ? WORDS[lang][key] : WORDS.en[key];
+  if (s === undefined) return key;
+  return s.replace(/\{(\d)\}/g, (m, i) => (args[i - 1] === undefined ? m : String(args[i - 1])));
+}
+const MODES = ['bounds', 'cross', 'horizontal', 'vertical'];  // = ruler.h kModes
+
+// ---------- page ----------
+const $ = id => document.getElementById(id);
+const host = window.chrome && window.chrome.webview;
+let B = null;  // the app's boot message
+let S = { lang: 'auto', mode: 'bounds', tolerance: 10, zoom: 2, loupe: true };
+let toastTimer = 0;
+
+function send(m) {
+  if (host) return host.postMessage(m);
+  if (m === 'ready') setTimeout(() => receive({ t: 'boot', ui: /^zh/i.test(navigator.language) ? 'zh-TW' : 'en', version: '0.0.0', settings: S, hotkey: true, autostart: false, test: false }), 0);
+}
+
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 3000);
+}
+
+function render() {
+  document.querySelectorAll('input[name=mode]').forEach(r => { r.checked = r.value === S.mode; });
+  $('tolerance').value = S.tolerance;
+  $('tolValue').textContent = S.tolerance;
+  $('loupe').checked = !!S.loupe;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = lang;
+  document.title = tr('appName');
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = tr(e.dataset.t); });
+  render();
+}
+
+function set(key, value) { S[key] = value; send('set:' + key + '=' + (value === true ? 1 : value === false ? 0 : value)); render(); }
+
+function receive(m) {
+  if (m.t === 'boot') {
+    B = m;
+    S = Object.assign({}, S, m.settings);
+    setLanguage(m.ui);
+    $('lang').value = S.lang;
+    $('autostart').checked = !!m.autostart;
+    $('hotkeyFail').hidden = !!m.hotkey;
+    applyLanguage();
+    document.body.classList.remove('loading');
+  } else if (m.t === 'settings') {
+    S = Object.assign({}, S, m.settings);
+    render();
+  } else if (m.t === 'autostart') {
+    $('autostart').checked = !!m.on;
+  } else if (m.t === 'toast') {
+    toast(tr(m.key));
+  }
+}
+
+$('measure').onclick = () => send('measure');
+document.querySelectorAll('input[name=mode]').forEach(r => { r.onchange = () => set('mode', r.value); });
+$('tolerance').addEventListener('input', () => set('tolerance', Number($('tolerance').value)));
+$('loupe').onchange = () => set('loupe', $('loupe').checked);
+$('autostart').onchange = () => send('autostart:' + ($('autostart').checked ? 1 : 0));
+$('lang').onchange = () => send('lang:' + $('lang').value);
+document.addEventListener('keydown', e => {
+  if (e.key === 'F5' || (e.ctrlKey && /^[rpfgu]$/i.test(e.key))) e.preventDefault();
+  if (e.key === 'Escape') send('hide');
+});
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => e.preventDefault());
+if (host) host.addEventListener('message', e => receive(e.data));
+send('ready');
+</script>
+</body>
+</html>
